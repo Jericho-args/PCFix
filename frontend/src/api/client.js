@@ -39,7 +39,9 @@ async function request(path, options = {}) {
     : null;
 
   if (!response.ok) {
-    const message = data?.message || `Request failed (${response.status}).`;
+    const message = data?.message || (response.status === 502
+      ? 'The backend is unavailable. Start the Spring Boot server and try again.'
+      : `Request failed (${response.status}).`);
     throw new Error(message);
   }
 
@@ -72,9 +74,66 @@ export function fetchMyTickets() {
   return request('/api/tickets');
 }
 
+export function fetchTicketDetails(ticketCode) {
+  return request(`/api/tickets/${encodeURIComponent(ticketCode)}`);
+}
+
 export function createTicket({ deviceType, brandModel, issueDescription, contactNumber }) {
   return request('/api/tickets', {
     method: 'POST',
     body: JSON.stringify({ deviceType, brandModel, issueDescription, contactNumber }),
   });
+}
+
+export function fetchManagerTickets(unassigned = false) {
+  return request(`/api/manager/tickets${unassigned ? '?unassigned=true' : ''}`);
+}
+
+export function fetchTechnicians() {
+  return request('/api/manager/technicians');
+}
+
+export function assignTechnician(ticketCode, technicianId) {
+  return request(`/api/manager/tickets/${encodeURIComponent(ticketCode)}/assign`, {
+    method: 'PUT',
+    body: JSON.stringify({ technicianId: Number(technicianId) }),
+  });
+}
+
+export function fetchTechnicianTickets() {
+  return request('/api/technician/tickets');
+}
+
+export function updateTechnicianTicketStatus(ticketCode, stage) {
+  return request(`/api/technician/tickets/${encodeURIComponent(ticketCode)}/status`, {
+    method: 'PUT',
+    body: JSON.stringify({ stage }),
+  });
+}
+
+export function updateTechnicianLaborFee(ticketCode, laborFee) {
+  return request(`/api/technician/tickets/${encodeURIComponent(ticketCode)}/labor-fee`, {
+    method: 'PUT',
+    body: JSON.stringify({ laborFee }),
+  });
+}
+
+export function fetchOwnerStaff() {
+  return request('/api/owner/staff');
+}
+
+export function createOwnerStaff(payload) {
+  return request('/api/owner/staff', { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export function updateOwnerStaff(id, payload) {
+  return request(`/api/owner/staff/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+}
+
+export function setOwnerStaffActive(id, active) {
+  return request(`/api/owner/staff/${id}/active`, { method: 'PUT', body: JSON.stringify({ active }) });
+}
+
+export function resetOwnerStaffPassword(id, password) {
+  return request(`/api/owner/staff/${id}/password`, { method: 'PUT', body: JSON.stringify({ password }) });
 }

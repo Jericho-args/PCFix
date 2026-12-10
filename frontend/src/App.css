@@ -533,6 +533,208 @@
   border-radius: 12px;
 }
 
+.ticket-detail-card {
+  padding: 1.5rem;
+}
+
+.manager-ticket-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.technician-ticket-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.owner-staff-heading,
+.owner-staff-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.owner-staff-heading h2 {
+  margin: 0;
+}
+
+.owner-staff-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #e4ebe7;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.owner-staff-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.owner-staff-table th,
+.owner-staff-table td {
+  padding: 0.85rem;
+  border-bottom: 1px solid #e8eeeb;
+  vertical-align: middle;
+}
+
+.owner-staff-table th {
+  color: #65756f;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.owner-staff-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.owner-staff-form-card {
+  margin-bottom: 1.25rem;
+  padding: 1.25rem;
+}
+
+.owner-staff-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.owner-staff-form label {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.password-input-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.password-input-row input {
+  min-width: 0;
+  flex: 1;
+}
+
+.owner-staff-form-actions {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+}
+
+.technician-ticket-card {
+  padding: 1.25rem;
+}
+
+.technician-edit-row {
+  display: grid;
+  grid-template-columns: minmax(130px, 180px) minmax(180px, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.technician-edit-row input,
+.technician-edit-row .form-select {
+  width: 100%;
+}
+
+.parts-unavailable {
+  margin-top: 1.25rem;
+  padding: 1rem;
+  border-radius: 12px;
+  background: #f4f8f5;
+}
+
+.parts-unavailable h2,
+.parts-unavailable p {
+  margin: 0;
+}
+
+.parts-unavailable p {
+  margin-top: 0.4rem;
+  color: #65756f;
+}
+
+.manager-ticket-card {
+  padding: 1.25rem;
+}
+
+.manager-ticket-head,
+.manager-assign-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.manager-ticket-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem 1.5rem;
+  margin: 1rem 0;
+}
+
+.manager-ticket-details p {
+  margin: 0.25rem 0 0;
+}
+
+.manager-assign-controls .form-select {
+  max-width: 22rem;
+}
+
+@media (max-width: 640px) {
+  .manager-ticket-details {
+    grid-template-columns: 1fr;
+  }
+  .manager-assign-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .technician-edit-row {
+    grid-template-columns: 1fr;
+  }
+  .owner-staff-form {
+    grid-template-columns: 1fr;
+  }
+  .owner-staff-form-actions {
+    grid-column: auto;
+  }
+}
+
+.ticket-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.1rem 1.5rem;
+  margin: 1.5rem 0;
+}
+
+.ticket-detail-grid p {
+  margin: 0.25rem 0 0;
+  color: var(--ink, #18312a);
+}
+
+.ticket-detail-label {
+  color: #65756f;
+  font-size: 0.85rem;
+}
+
+.ticket-detail-description {
+  grid-column: 1 / -1;
+}
+
+.ticket-detail-progress-heading {
+  margin: 1.5rem 0 1rem;
+  font-size: 1.1rem;
+}
+
+@media (max-width: 640px) {
+  .ticket-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .repair-item-top {
   display: flex;
   align-items: center;

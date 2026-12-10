@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { setStoredToken, signIn, signUp } from '../api/client';
-import ShopRolePreviewCard from './ShopRolePreviewCard';
 
 export default function AuthPanel({ mode, onModeChange, onAuthenticated }) {
-  const [selectedRole, setSelectedRole] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -82,6 +80,7 @@ export default function AuthPanel({ mode, onModeChange, onAuthenticated }) {
         {mode === 'signin' ? (
           <>
             <h2 className="auth-title">Sign in</h2>
+            <p className="auth-helper">Shop staff: sign in with the account your shop owner gave you.</p>
             <form className="auth-form" onSubmit={handleSignInSubmit} noValidate>
               <div className="form-field">
                 <label htmlFor="signin-email">Email</label>
@@ -140,7 +139,8 @@ export default function AuthPanel({ mode, onModeChange, onAuthenticated }) {
           </>
         ) : (
           <>
-            <h2 className="auth-title">Create your account</h2>
+            <h2 className="auth-title">Create a customer account</h2>
+            <p className="auth-helper">Shop staff accounts are created by the shop owner.</p>
             <form className="auth-form" onSubmit={handleSignUpSubmit} noValidate>
               <div className="form-field">
                 <label htmlFor="signup-fullname">Full name</label>
@@ -218,18 +218,11 @@ export default function AuthPanel({ mode, onModeChange, onAuthenticated }) {
                 </button>
               </div>
 
-              <p className="auth-helper">
-                Your account details are saved securely in the PCFix database.
-              </p>
             </form>
           </>
         )}
       </div>
 
-      <ShopRolePreviewCard
-        selectedRole={selectedRole}
-        onSelectRole={setSelectedRole}
-      />
     </section>
   );
 }

@@ -55,6 +55,9 @@ class AuthServiceTest {
         assertThat(response.user().email()).isEqualTo("alex@example.com");
         assertThat(response.user().fullName()).isEqualTo("Alex Rivera");
         assertThat(response.user().phoneNumber()).isEqualTo("09171234567");
+        assertThat(response.user().role()).isEqualTo("CUSTOMER");
+        assertThat(userRepository.findByEmailIgnoreCase("alex@example.com")).isEmpty();
+        assertThat(response.toString()).doesNotContain("secret123", "passwordHash");
         assertThat(tokenService.verifyAndExtractUserId(response.token())).contains(10L);
     }
 
@@ -84,6 +87,8 @@ class AuthServiceTest {
         AuthResponse response = authService.signIn(new SignInRequest("alex@example.com", "secret123"));
 
         assertThat(response.user().id()).isEqualTo(7L);
+        assertThat(response.user().role()).isEqualTo("CUSTOMER");
+        assertThat(response.toString()).doesNotContain("secret123", "passwordHash");
         assertThat(tokenService.verifyAndExtractUserId(response.token())).contains(7L);
     }
 
@@ -100,6 +105,26 @@ class AuthServiceTest {
             authService.signIn(new SignInRequest("alex@example.com", "wrong-pass"))
         )
             .isInstanceOf(ResponseStatusException.class)
-            .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED));
+            .satisfies(ex -> {
+                assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+                assertThat(((ResponseStatusException) ex).getReason()).contains("Invalid email or password");
+            });
+    }
+
+    @Test
+    void signInRejectsDisabledAccount() {
+        User existing = new User();
+        existing.setId(9L);
+        existing.setEmail("disabled@example.com");
+        existing.setPasswordHash(passwordEncoder.encode("secret123"));
+        existing.setActive(false);
+        when(userRepository.findByEmailIgnoreCase("disabled@example.com")).thenReturn(Optional.of(existing));
+
+        assertThatThrownBy(() -> authService.signIn(new SignInRequest("disabled@example.com", "secret123")))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+                assertThat(((ResponseStatusException) ex).getReason()).contains("disabled");
+            });
     }
 }

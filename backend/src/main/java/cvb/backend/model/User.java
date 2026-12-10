@@ -32,6 +32,9 @@ public class User {
     @Column(nullable = false, length = 40)
     private String role = "CUSTOMER";
 
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean active = true;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

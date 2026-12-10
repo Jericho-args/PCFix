@@ -67,6 +67,7 @@ public class AuthService {
         user.setPhoneNumber(phoneNumber);
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(password));
+        // Public registration is customer-only; never trust a client-supplied role.
         user.setRole("CUSTOMER");
 
         User saved = userRepository.save(user);
@@ -98,6 +99,10 @@ public class AuthService {
                 HttpStatus.UNAUTHORIZED,
                 "Invalid email or password."
             );
+        }
+
+        if (!user.isActive()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This account is disabled. Contact the shop owner.");
         }
 
         String token = tokenService.createToken(user.getId());
