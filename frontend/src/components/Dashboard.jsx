@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
-import { createTicket, fetchMyTickets } from '../api/client';
+import { createTicket, fetchMyTickets, fetchTicketDetails } from '../api/client';
 import RepairProgressBar from './RepairProgressBar';
+import ManagerAssignments from './ManagerAssignments';
+import TechnicianTickets from './TechnicianTickets';
+import OwnerStaffAccounts from './OwnerStaffAccounts';
 
 const STAGE_META = {
   RECEIVED: { label: 'Received', tone: 'teal' },
@@ -21,23 +24,18 @@ const DEVICE_TYPES = [
   'Other',
 ];
 
-const SHOP_ROLE_PREVIEWS = {
-  'Shop manager': 'Manage incoming repair queues, assign technicians, and monitor SLA turnaround.',
-  Technician: 'Inspect devices, log diagnostic findings, and move tickets across repair stages.',
-  'Inventory staff': 'Track spare parts stock and fulfill part requests for active workbench tickets.',
-  Cashier: 'Generate pickup invoices and record customer payments when repairs are completed.',
-  'Shop owner': 'View shop-wide revenue, ticket volume, and technician performance metrics.',
-};
-
-export default function Dashboard({ user, onSignOut }) {
+function CustomerDashboard({ user, onSignOut }) {
   const [activeTab, setActiveTab] = useState('repairs');
-  const [activeRole, setActiveRole] = useState('Customer');
 
   const [tickets, setTickets] = useState([]);
   const [loadingTickets, setLoadingTickets] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [expandedTicketId, setExpandedTicketId] = useState(null);
   const [successMessage, setSuccessMessage] = useState('');
+  const [selectedTicketCode, setSelectedTicketCode] = useState('');
+  const [ticketDetails, setTicketDetails] = useState(null);
+  const [loadingDetails, setLoadingDetails] = useState(false);
+  const [detailsError, setDetailsError] = useState('');
 
   // New request form state
   const [deviceType, setDeviceType] = useState('Laptop');
@@ -117,6 +115,26 @@ export default function Dashboard({ user, onSignOut }) {
     setExpandedTicketId((prev) => (prev === ticketId ? null : ticketId));
   }
 
+  async function openTicketDetails(ticketCode) {
+    setSelectedTicketCode(ticketCode);
+    setTicketDetails(null);
+    setDetailsError('');
+    setLoadingDetails(true);
+    try {
+      setTicketDetails(await fetchTicketDetails(ticketCode));
+    } catch (err) {
+      setDetailsError(err.message || 'Unable to load this repair ticket.');
+    } finally {
+      setLoadingDetails(false);
+    }
+  }
+
+  function closeTicketDetails() {
+    setSelectedTicketCode('');
+    setTicketDetails(null);
+    setDetailsError('');
+  }
+
   const invoiceCandidates = tickets.filter(
     (ticket) => ticket.stage === 'READY_FOR_PICKUP' || ticket.stage === 'COMPLETED'
   );
@@ -133,19 +151,7 @@ export default function Dashboard({ user, onSignOut }) {
 
             <div className="portal-user-controls">
               <span className="portal-user-name">{user.fullName}</span>
-              <select
-                aria-label="Workspace role"
-                className="role-select"
-                value={activeRole}
-                onChange={(e) => setActiveRole(e.target.value)}
-              >
-                <option value="Customer">Customer</option>
-                {Object.keys(SHOP_ROLE_PREVIEWS).map((role) => (
-                  <option key={role} value={role}>
-                    {role}
-                  </option>
-                ))}
-              </select>
+              <span className="status-badge status-badge--green">Customer</span>
               <button type="button" className="btn btn-outline btn-compact" onClick={onSignOut}>
                 Sign out
               </button>
@@ -179,22 +185,37 @@ export default function Dashboard({ user, onSignOut }) {
       </header>
 
       <main className="portal-main">
-        {activeRole !== 'Customer' && (
-          <div className="role-banner" role="status">
-            <div>
-              <strong>{activeRole} preview:</strong> {SHOP_ROLE_PREVIEWS[activeRole]}
-            </div>
-            <button
-              type="button"
-              className="btn btn-outline btn-compact"
-              onClick={() => setActiveRole('Customer')}
-            >
-              Back to Customer
+        {activeTab === 'repairs' && selectedTicketCode ? (
+          <section aria-labelledby="ticket-details-heading">
+            <button type="button" className="btn btn-outline btn-compact" onClick={closeTicketDetails}>
+              Back to My repairs
             </button>
-          </div>
-        )}
-
-        {activeTab === 'repairs' && (
+            <h1 id="ticket-details-heading" className="portal-heading">Repair ticket details</h1>
+            {loadingDetails ? (
+              <div className="card portal-empty-card"><p className="auth-helper">Loading ticket details...</p></div>
+            ) : detailsError ? (
+              <div className="card portal-empty-card"><p className="form-error" role="alert">{detailsError.toLowerCase().includes('not found') ? 'This repair ticket was not found.' : detailsError}</p></div>
+            ) : ticketDetails && (
+              <article className="card ticket-detail-card">
+                <div className="repair-item-title-row">
+                  <span className="repair-ticket-code">{ticketDetails.ticketCode}</span>
+                  <span className={`status-badge status-badge--${(STAGE_META[ticketDetails.stage] || {}).tone || 'teal'}`}>
+                    {(STAGE_META[ticketDetails.stage] || {}).label || ticketDetails.stage}
+                  </span>
+                </div>
+                <div className="ticket-detail-grid">
+                  <div><span className="ticket-detail-label">Device type</span><p>{ticketDetails.deviceType}</p></div>
+                  <div><span className="ticket-detail-label">Brand and model</span><p>{ticketDetails.brandModel}</p></div>
+                  <div><span className="ticket-detail-label">Contact number</span><p>{ticketDetails.contactNumber || 'Not provided'}</p></div>
+                  <div><span className="ticket-detail-label">Submitted</span><p>{ticketDetails.createdAt ? new Date(ticketDetails.createdAt).toLocaleString() : '—'}</p></div>
+                  <div className="ticket-detail-description"><span className="ticket-detail-label">Issue description</span><p>{ticketDetails.issueDescription || 'No description provided.'}</p></div>
+                </div>
+                <h2 className="ticket-detail-progress-heading">Repair progress</h2>
+                <RepairProgressBar currentStage={ticketDetails.stage} />
+              </article>
+            )}
+          </section>
+        ) : activeTab === 'repairs' && (
           <section aria-labelledby="repairs-heading">
             <h1 id="repairs-heading" className="portal-heading">
               My repairs
@@ -264,6 +285,9 @@ export default function Dashboard({ user, onSignOut }) {
                           aria-expanded={isExpanded}
                         >
                           {isExpanded ? 'Hide tracker' : 'Track repair'}
+                        </button>
+                        <button type="button" className="btn btn-outline btn-compact" onClick={() => openTicketDetails(ticket.ticketCode)}>
+                          View details
                         </button>
                       </div>
 
@@ -417,4 +441,27 @@ export default function Dashboard({ user, onSignOut }) {
       </main>
     </div>
   );
+}
+
+export default function Dashboard({ user, onSignOut }) {
+  const role = user.role?.toUpperCase();
+  if (role === 'SHOP_MANAGER') {
+    return <ManagerAssignments user={user} onSignOut={onSignOut} />;
+  }
+  if (role === 'TECHNICIAN') {
+    return <TechnicianTickets user={user} onSignOut={onSignOut} />;
+  }
+  if (role === 'SHOP_OWNER') {
+    return <OwnerStaffAccounts user={user} onSignOut={onSignOut} />;
+  }
+  if (role === 'CUSTOMER') {
+    return <CustomerDashboard user={user} onSignOut={onSignOut} />;
+  }
+  return <div className="portal-shell">
+    <header className="portal-header"><div className="portal-header-inner"><div className="portal-top-row">
+      <div className="brand-mark"><span className="brand-pc">PC</span><span className="brand-fix">Fix</span></div>
+      <div className="portal-user-controls"><span className="portal-user-name">{user.fullName}</span><span className="status-badge status-badge--green">{role?.replaceAll('_', ' ') || 'Unknown role'}</span><button type="button" className="btn btn-outline btn-compact" onClick={onSignOut}>Sign out</button></div>
+    </div></div></header>
+    <main className="portal-main"><section className="card portal-empty-card"><h1 className="portal-heading">This screen is coming soon</h1><p className="auth-helper">Your role: {role?.replaceAll('_', ' ') || 'Unknown role'}</p></section></main>
+  </div>;
 }

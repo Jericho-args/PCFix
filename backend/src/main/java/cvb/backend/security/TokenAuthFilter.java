@@ -38,7 +38,7 @@ public class TokenAuthFilter extends OncePerRequestFilter {
             Optional<Long> userIdOpt = tokenService.verifyAndExtractUserId(token);
             if (userIdOpt.isPresent() && SecurityContextHolder.getContext().getAuthentication() == null) {
                 Optional<User> userOpt = userRepository.findById(userIdOpt.get());
-                if (userOpt.isPresent()) {
+                if (userOpt.isPresent() && userOpt.get().isActive()) {
                     User user = userOpt.get();
                     var authority = new SimpleGrantedAuthority("ROLE_" + user.getRole());
                     var auth = new UsernamePasswordAuthenticationToken(

@@ -2,6 +2,7 @@ package cvb.backend.model;
 
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.math.BigDecimal;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -42,6 +43,19 @@ public class RepairTicket {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "customer_id")
     private User customer;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_technician_id")
+    private User assignedTechnician;
+
+    @Column(name = "assigned_at")
+    private Instant assignedAt;
+
+    @Column(name = "labor_fee", precision = 10, scale = 2)
+    private BigDecimal laborFee;
+
+    @Column(name = "status_updated_at")
+    private Instant statusUpdatedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
