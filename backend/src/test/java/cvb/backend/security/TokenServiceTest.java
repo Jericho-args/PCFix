@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 
 class TokenServiceTest {
 
-    private final TokenService tokenService = new TokenService("test-secret-key-for-unit-tests");
+    private final TokenService tokenService = new TokenService("test-only-token-key-for-unit-tests-32");
 
     @Test
     void createsAndVerifiesTokenForUserId() {

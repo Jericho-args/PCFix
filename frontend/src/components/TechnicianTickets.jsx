@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fetchTechnicianTickets, updateTechnicianLaborFee, updateTechnicianTicketStatus } from '../api/client';
+import { addTicketPart, fetchTechnicianParts, fetchTechnicianTickets, fetchTicketParts, removeTicketPart, updateTechnicianLaborFee, updateTechnicianTicketStatus } from '../api/client';
 
 const STAGES = [
   ['RECEIVED', 'Received'], ['DIAGNOSING', 'Diagnosing'],
@@ -17,14 +17,21 @@ export default function TechnicianTickets({ user, onSignOut }) {
   const [saving, setSaving] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [availableParts, setAvailableParts] = useState([]);
+  const [partsUsed, setPartsUsed] = useState({});
+  const [partSelections, setPartSelections] = useState({});
+  const [partQuantities, setPartQuantities] = useState({});
 
   useEffect(() => {
     let active = true;
-    fetchTechnicianTickets().then((list) => {
+    Promise.all([fetchTechnicianTickets(), fetchTechnicianParts()]).then(async ([list, activeParts]) => {
       if (!active) return;
       setTickets(list);
+      setAvailableParts(activeParts);
       setStatuses(Object.fromEntries(list.map((ticket) => [ticket.ticketCode, ticket.stage])));
       setFees(Object.fromEntries(list.map((ticket) => [ticket.ticketCode, ticket.laborFee == null ? '' : String(ticket.laborFee)])));
+      const uses = await Promise.all(list.map(async (ticket) => [ticket.ticketCode, await fetchTicketParts(ticket.ticketCode)]));
+      if (active) setPartsUsed(Object.fromEntries(uses));
     }).catch((err) => {
       if (active) setError(err.message || 'Unable to load assigned tickets.');
     }).finally(() => {
@@ -32,6 +39,30 @@ export default function TechnicianTickets({ user, onSignOut }) {
     });
     return () => { active = false; };
   }, []);
+
+  async function addPart(ticket) {
+    setError(''); setSuccess(''); setSaving(`${ticket.ticketCode}-part`);
+    try {
+      await addTicketPart(ticket.ticketCode, partSelections[ticket.ticketCode], partQuantities[ticket.ticketCode] || 1);
+      const refreshed = await fetchTicketParts(ticket.ticketCode);
+      setPartsUsed((all) => ({ ...all, [ticket.ticketCode]: refreshed }));
+      setAvailableParts(await fetchTechnicianParts());
+      setSuccess('Part added to this repair.');
+    } catch (err) { setError(err.message || 'Unable to add part.'); }
+    finally { setSaving(''); }
+  }
+
+  async function removePart(ticket, use) {
+    setError(''); setSuccess(''); setSaving(`${ticket.ticketCode}-part`);
+    try {
+      await removeTicketPart(ticket.ticketCode, use.id);
+      const refreshed = await fetchTicketParts(ticket.ticketCode);
+      setPartsUsed((all) => ({ ...all, [ticket.ticketCode]: refreshed }));
+      setAvailableParts(await fetchTechnicianParts());
+      setSuccess(`${use.partName} removed and returned to stock.`);
+    } catch (err) { setError(err.message || 'Unable to remove part.'); }
+    finally { setSaving(''); }
+  }
 
   const visibleTickets = tickets.filter((ticket) => filter === 'completed'
     ? ticket.stage === 'COMPLETED' : ticket.stage !== 'COMPLETED');
@@ -99,7 +130,10 @@ export default function TechnicianTickets({ user, onSignOut }) {
                 <input id={`fee-${ticket.ticketCode}`} type="text" inputMode="decimal" placeholder="0.00" value={fees[ticket.ticketCode] ?? ''} onChange={(event) => setFees((current) => ({ ...current, [ticket.ticketCode]: event.target.value }))} />
                 <button type="button" className="btn btn-outline" disabled={saving === `${ticket.ticketCode}-fee`} onClick={() => saveFee(ticket)}>{saving === `${ticket.ticketCode}-fee` ? 'Saving...' : 'Save fee'}</button>
               </div>
-              <section className="parts-unavailable"><h2>Parts used</h2><p>Available once inventory is set up.</p></section>
+              <section className="parts-unavailable"><h2>Parts used</h2>
+                {(partsUsed[ticket.ticketCode] || []).length === 0 ? <p>No parts recorded yet.</p> : <ul>{partsUsed[ticket.ticketCode].map((use) => <li key={use.id}>{use.partName} × {use.quantity} · ₱{Number(use.unitPrice).toFixed(2)} each <button type="button" className="btn btn-outline btn-compact" disabled={saving === `${ticket.ticketCode}-part`} onClick={() => removePart(ticket, use)}>Remove</button></li>)}</ul>}
+                <div className="technician-edit-row"><label htmlFor={`part-${ticket.ticketCode}`}>Add a part</label><select id={`part-${ticket.ticketCode}`} className="form-select" value={partSelections[ticket.ticketCode] || ''} onChange={(event) => setPartSelections((current) => ({ ...current, [ticket.ticketCode]: event.target.value }))}><option value="">Select part</option>{availableParts.map((part) => <option key={part.id} value={part.id}>{part.name} · {part.quantityInStock} in stock · ₱{Number(part.unitPrice).toFixed(2)}</option>)}</select><input aria-label="Part quantity" type="number" min="1" step="1" value={partQuantities[ticket.ticketCode] || 1} onChange={(event) => setPartQuantities((current) => ({ ...current, [ticket.ticketCode]: event.target.value }))} /><button type="button" className="btn btn-primary" disabled={!partSelections[ticket.ticketCode] || saving === `${ticket.ticketCode}-part`} onClick={() => addPart(ticket)}>{saving === `${ticket.ticketCode}-part` ? 'Saving...' : 'Add part'}</button></div>
+              </section>
             </article>)}</div>}
     </main>
   </div>;

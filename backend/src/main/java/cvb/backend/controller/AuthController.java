@@ -38,9 +38,9 @@ public class AuthController {
     }
 
     @GetMapping("/auth/me")
-    public ResponseEntity<UserResponse> me(@AuthenticationPrincipal User user) {
+    public ResponseEntity<?> me(@AuthenticationPrincipal User user) {
         if (user == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            return ApiResponses.authenticationRequired();
         }
         return ResponseEntity.ok(UserResponse.from(user));
     }

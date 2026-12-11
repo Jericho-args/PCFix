@@ -26,6 +26,7 @@ export default function ManagerAssignments({ user, onSignOut }) {
       setTechnicians(staff);
       setSelected(Object.fromEntries(list.filter((t) => t.technicianId).map((t) => [t.ticketCode, String(t.technicianId)])));
     } catch (err) {
+      setTickets([]); setTechnicians([]);
       setError(err.message || 'Unable to load manager tickets.');
     } finally {
       setLoading(false);

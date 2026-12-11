@@ -1,4 +1,6 @@
 const TOKEN_STORAGE_KEY = 'pcfix_auth_token';
+let tokenValidationPromise = null;
+let tokenValidationValue = null;
 
 export function getStoredToken() {
   return localStorage.getItem(TOKEN_STORAGE_KEY);
@@ -39,13 +41,38 @@ async function request(path, options = {}) {
     : null;
 
   if (!response.ok) {
+    if (response.status === 401 && token) await confirmSessionToken(token, path);
     const message = data?.message || (response.status === 502
       ? 'The backend is unavailable. Start the Spring Boot server and try again.'
       : `Request failed (${response.status}).`);
-    throw new Error(message);
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
   }
 
   return data;
+}
+
+function expireStoredSession(token) {
+  if (getStoredToken() !== token) return;
+  setStoredToken(null);
+  window.dispatchEvent(new Event('pcfix:authentication-required'));
+}
+
+async function confirmSessionToken(token, failedPath) {
+  if (getStoredToken() !== token) return;
+  if (failedPath === '/api/auth/me') {
+    expireStoredSession(token);
+    return;
+  }
+  if (!tokenValidationPromise || tokenValidationValue !== token) {
+    tokenValidationValue = token;
+    tokenValidationPromise = fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+      .then((response) => { if (response.status === 401) expireStoredSession(token); })
+      .catch(() => {})
+      .finally(() => { tokenValidationPromise = null; tokenValidationValue = null; });
+  }
+  await tokenValidationPromise;
 }
 
 export function signUp({ fullName, phoneNumber, email, password }) {
@@ -137,3 +164,33 @@ export function setOwnerStaffActive(id, active) {
 export function resetOwnerStaffPassword(id, password) {
   return request(`/api/owner/staff/${id}/password`, { method: 'PUT', body: JSON.stringify({ password }) });
 }
+
+export function fetchCustomerInvoices() { return request('/api/invoices'); }
+export function fetchCustomerInvoice(invoiceNumber) { return request(`/api/invoices/${encodeURIComponent(invoiceNumber)}`); }
+export function fetchCashierTickets() { return request('/api/cashier/tickets'); }
+export function fetchCashierInvoices(status) {
+  return request(`/api/cashier/invoices${status ? `?status=${encodeURIComponent(status)}` : ''}`);
+}
+export function createInvoice(ticketNumber) {
+  return request('/api/cashier/invoices', { method: 'POST', body: JSON.stringify({ ticketNumber }) });
+}
+export function markInvoicePaid(invoiceNumber) {
+  return request(`/api/cashier/invoices/${encodeURIComponent(invoiceNumber)}/pay`, { method: 'PUT' });
+}
+
+export function fetchInventoryParts(search = '', lowStockOnly = false) {
+  const params = new URLSearchParams();
+  if (search) params.set('search', search);
+  if (lowStockOnly) params.set('lowStockOnly', 'true');
+  return request(`/api/inventory${params.size ? `?${params.toString()}` : ''}`);
+}
+export function fetchLowStockParts() { return request('/api/inventory/low-stock'); }
+export function createInventoryPart(payload) { return request('/api/inventory', { method: 'POST', body: JSON.stringify(payload) }); }
+export function updateInventoryPart(id, payload) { return request(`/api/inventory/${id}`, { method: 'PUT', body: JSON.stringify(payload) }); }
+export function adjustInventoryStock(id, quantityChange, reason) { return request(`/api/inventory/${id}/stock`, { method: 'PUT', body: JSON.stringify({ quantityChange: Number(quantityChange), reason }) }); }
+export function setInventoryPartActive(id, active) { return request(`/api/inventory/${id}/${active ? 'reactivate' : 'deactivate'}`, { method: 'PUT' }); }
+export function fetchTechnicianParts() { return request('/api/technician/parts'); }
+export function fetchTicketParts(ticketCode) { return request(`/api/technician/tickets/${encodeURIComponent(ticketCode)}/parts`); }
+export function addTicketPart(ticketCode, partId, quantity) { return request(`/api/technician/tickets/${encodeURIComponent(ticketCode)}/parts`, { method: 'POST', body: JSON.stringify({ partId: Number(partId), quantity: Number(quantity) }) }); }
+export function removeTicketPart(ticketCode, useId) { return request(`/api/technician/tickets/${encodeURIComponent(ticketCode)}/parts/${useId}`, { method: 'DELETE' }); }
+export function fetchOwnerReport(from, to) { return request(`/api/owner/reports?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`); }

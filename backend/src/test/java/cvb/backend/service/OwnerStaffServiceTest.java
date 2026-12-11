@@ -61,4 +61,12 @@ class OwnerStaffServiceTest {
             .isInstanceOf(ResponseStatusException.class)
             .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
     }
+
+    @Test void ownerCannotDemoteTheirOwnAccount() {
+        when(users.findById(1L)).thenReturn(Optional.of(owner));
+        assertThatThrownBy(() -> service.updateStaff(owner, 1L, new UpdateStaffRequest("Owner", "123", "SHOP_MANAGER")))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        verify(users, never()).save(owner);
+    }
 }

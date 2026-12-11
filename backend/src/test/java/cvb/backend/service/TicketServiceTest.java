@@ -11,6 +11,7 @@ import cvb.backend.model.RepairStage;
 import cvb.backend.model.RepairTicket;
 import cvb.backend.model.User;
 import cvb.backend.repository.RepairTicketRepository;
+import cvb.backend.repository.UserRepository;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,12 +26,14 @@ class TicketServiceTest {
 
     @Mock
     private RepairTicketRepository ticketRepository;
+    @Mock
+    private UserRepository userRepository;
 
     private TicketService ticketService;
 
     @BeforeEach
     void setUp() {
-        ticketService = new TicketService(ticketRepository);
+        ticketService = new TicketService(ticketRepository, userRepository);
     }
 
     @Test
@@ -82,5 +85,44 @@ class TicketServiceTest {
             .satisfies(ex ->
                 assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST)
             );
+    }
+
+    @Test
+    void customerTicketLookupOnlyUsesTheOwnersId() {
+        User customer = new User(); customer.setId(5L); customer.setRole("CUSTOMER");
+        when(ticketRepository.findByTicketCodeAndCustomerId("TKT-5001", 5L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> ticketService.getTicketForUser(customer, "TKT-5001"))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        org.mockito.Mockito.verify(ticketRepository).findByTicketCodeAndCustomerId("TKT-5001", 5L);
+    }
+
+    @Test
+    void assigningRequiresAnActiveTechnicianAndDoesNotChangeStatus() {
+        User disabled = new User(); disabled.setId(8L); disabled.setRole("TECHNICIAN"); disabled.setActive(false);
+        when(userRepository.findById(8L)).thenReturn(Optional.of(disabled));
+        assertThatThrownBy(() -> ticketService.assignTechnician("TKT-5001", 8L))
+            .isInstanceOf(ResponseStatusException.class)
+            .satisfies(ex -> {
+                assertThat(((ResponseStatusException) ex).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                assertThat(((ResponseStatusException) ex).getReason()).contains("Active technician");
+            });
+
+        User tech = new User(); tech.setId(9L); tech.setFullName("Tech"); tech.setRole("TECHNICIAN"); tech.setActive(true);
+        RepairTicket ticket = new RepairTicket(); ticket.setId(30L); ticket.setTicketCode("TKT-5001"); ticket.setStage(RepairStage.RECEIVED);
+        when(userRepository.findById(9L)).thenReturn(Optional.of(tech));
+        when(ticketRepository.findByTicketCode("TKT-5001")).thenReturn(Optional.of(ticket));
+        when(ticketRepository.save(ticket)).thenReturn(ticket);
+
+        var assigned = ticketService.assignTechnician("TKT-5001", 9L);
+        assertThat(assigned.stage()).isEqualTo(RepairStage.RECEIVED);
+        assertThat(ticket.getAssignedTechnician()).isSameAs(tech);
+    }
+
+    @Test
+    void repairStatusesHaveExactlyTheSixSupportedValues() {
+        assertThat(RepairStage.values()).containsExactly(RepairStage.RECEIVED, RepairStage.DIAGNOSING,
+            RepairStage.WAITING_FOR_PARTS, RepairStage.REPAIRING, RepairStage.READY_FOR_PICKUP, RepairStage.COMPLETED);
     }
 }

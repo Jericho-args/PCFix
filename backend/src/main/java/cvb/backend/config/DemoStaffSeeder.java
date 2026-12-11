@@ -41,7 +41,7 @@ public class DemoStaffSeeder implements CommandLineRunner {
         try {
             seed("owner@pcfix.local", "Demo Shop Owner", "SHOP_OWNER");
         } catch (RuntimeException exception) {
-            logger.warn("Demo staff seeding failed; continuing startup.", exception);
+            logger.warn("Demo staff seeding failed; continuing startup ({}).", exception.getClass().getSimpleName());
         }
     }
 

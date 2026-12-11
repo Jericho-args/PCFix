@@ -27,35 +27,29 @@ public class TicketController {
     }
 
     @GetMapping
-    public ResponseEntity<List<TicketResponse>> myTickets(@AuthenticationPrincipal User user) {
-        if (user == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        if (!isCustomer(user)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    public ResponseEntity<?> myTickets(@AuthenticationPrincipal User user) {
+        if (user == null) return ApiResponses.authenticationRequired();
+        if (!isCustomer(user)) return ApiResponses.forbidden();
         return ResponseEntity.ok(ticketService.getTicketsForUser(user));
     }
 
     @GetMapping("/{ticketCode}")
-    public ResponseEntity<TicketDetailResponse> ticketDetails(
+    public ResponseEntity<?> ticketDetails(
         @AuthenticationPrincipal User user,
         @PathVariable String ticketCode
     ) {
-        if (user == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        if (!isCustomer(user)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        if (user == null) return ApiResponses.authenticationRequired();
+        if (!isCustomer(user)) return ApiResponses.forbidden();
         return ResponseEntity.ok(ticketService.getTicketForUser(user, ticketCode));
     }
 
     @PostMapping
-    public ResponseEntity<TicketResponse> createTicket(
+    public ResponseEntity<?> createTicket(
         @AuthenticationPrincipal User user,
         @RequestBody CreateTicketRequest request
     ) {
-        if (user == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        if (!isCustomer(user)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        if (user == null) return ApiResponses.authenticationRequired();
+        if (!isCustomer(user)) return ApiResponses.forbidden();
         return ResponseEntity.status(HttpStatus.CREATED).body(ticketService.createTicket(user, request));
     }
 

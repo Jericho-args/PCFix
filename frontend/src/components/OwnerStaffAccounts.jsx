@@ -7,7 +7,7 @@ const ROLE_OPTIONS = [
 ];
 const roleLabel = (role) => ROLE_OPTIONS.find(([key]) => key === role)?.[1] || role;
 
-export default function OwnerStaffAccounts({ user, onSignOut }) {
+export default function OwnerStaffAccounts({ user, onSignOut, onOpenBilling, onOpenInventory, onOpenReports }) {
   const [staff, setStaff] = useState([]);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState(null);
@@ -20,7 +20,7 @@ export default function OwnerStaffAccounts({ user, onSignOut }) {
   async function loadStaff() {
     setLoading(true);
     try { setStaff(await fetchOwnerStaff()); }
-    catch (err) { setError(err.message || 'Unable to load staff accounts.'); }
+    catch (err) { setStaff([]); setError(err.message || 'Unable to load staff accounts.'); }
     finally { setLoading(false); }
   }
 
@@ -83,7 +83,9 @@ export default function OwnerStaffAccounts({ user, onSignOut }) {
     </div>
       <nav className="portal-tabs" aria-label="Owner navigation">
         <button type="button" className="portal-tab is-active">Staff accounts</button>
-        <button type="button" className="portal-tab" disabled title="Coming soon">Reports</button>
+        <button type="button" className="portal-tab" onClick={onOpenInventory}>Inventory</button>
+        <button type="button" className="portal-tab" onClick={onOpenBilling}>Cashier billing</button>
+        <button type="button" className="portal-tab" onClick={onOpenReports}>Reports</button>
       </nav>
     </div></header>
     <main className="portal-main">

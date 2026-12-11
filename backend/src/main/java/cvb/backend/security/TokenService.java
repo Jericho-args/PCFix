@@ -19,8 +19,11 @@ public class TokenService {
     private final byte[] secretBytes;
 
     public TokenService(
-        @Value("${app.auth.token-secret:pcfix-local-dev-secret-change-in-production-2026}") String secret
+        @Value("${app.auth.token-secret}") String secret
     ) {
+        if (secret == null || secret.length() < 32) {
+            throw new IllegalArgumentException("APP_AUTH_TOKEN_SECRET must contain at least 32 characters.");
+        }
         this.secretBytes = secret.getBytes(StandardCharsets.UTF_8);
     }
 

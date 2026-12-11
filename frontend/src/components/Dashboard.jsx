@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
-import { createTicket, fetchMyTickets, fetchTicketDetails } from '../api/client';
+import { createTicket, fetchCustomerInvoice, fetchCustomerInvoices, fetchMyTickets, fetchTicketDetails } from '../api/client';
 import RepairProgressBar from './RepairProgressBar';
 import ManagerAssignments from './ManagerAssignments';
 import TechnicianTickets from './TechnicianTickets';
 import OwnerStaffAccounts from './OwnerStaffAccounts';
+import CashierBilling from './CashierBilling';
+import InventoryDashboard from './InventoryDashboard';
+import OwnerReports from './OwnerReports';
 
 const STAGE_META = {
   RECEIVED: { label: 'Received', tone: 'teal' },
@@ -36,6 +39,13 @@ function CustomerDashboard({ user, onSignOut }) {
   const [ticketDetails, setTicketDetails] = useState(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [detailsError, setDetailsError] = useState('');
+  const [invoices, setInvoices] = useState([]);
+  const [invoiceLoading, setInvoiceLoading] = useState(false);
+  const [invoiceError, setInvoiceError] = useState('');
+  const [selectedInvoiceNumber, setSelectedInvoiceNumber] = useState('');
+  const [invoiceDetail, setInvoiceDetail] = useState(null);
+  const [invoiceDetailLoading, setInvoiceDetailLoading] = useState(false);
+  const [invoiceDetailError, setInvoiceDetailError] = useState('');
 
   // New request form state
   const [deviceType, setDeviceType] = useState('Laptop');
@@ -61,6 +71,16 @@ function CustomerDashboard({ user, onSignOut }) {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'invoices' || selectedInvoiceNumber) return undefined;
+    let active = true;
+    setInvoiceLoading(true); setInvoiceError('');
+    fetchCustomerInvoices().then((list) => { if (active) setInvoices(list); })
+      .catch((err) => { if (active) setInvoiceError(err.message || 'Unable to load invoices.'); })
+      .finally(() => { if (active) setInvoiceLoading(false); });
+    return () => { active = false; };
+  }, [activeTab, selectedInvoiceNumber]);
 
   function switchTab(tab) {
     setActiveTab(tab);
@@ -135,9 +155,16 @@ function CustomerDashboard({ user, onSignOut }) {
     setDetailsError('');
   }
 
-  const invoiceCandidates = tickets.filter(
-    (ticket) => ticket.stage === 'READY_FOR_PICKUP' || ticket.stage === 'COMPLETED'
-  );
+  async function openInvoice(invoiceNumber) {
+    setSelectedInvoiceNumber(invoiceNumber); setInvoiceDetail(null); setInvoiceDetailError(''); setInvoiceDetailLoading(true);
+    try { setInvoiceDetail(await fetchCustomerInvoice(invoiceNumber)); }
+    catch (err) { setInvoiceDetailError(err.message || 'Unable to load this invoice.'); }
+    finally { setInvoiceDetailLoading(false); }
+  }
+
+  function backToInvoices() {
+    setSelectedInvoiceNumber(''); setInvoiceDetail(null); setInvoiceDetailError('');
+  }
 
   return (
     <div className="portal-shell">
@@ -401,41 +428,27 @@ function CustomerDashboard({ user, onSignOut }) {
 
         {activeTab === 'invoices' && (
           <section aria-labelledby="invoices-heading">
-            <h1 id="invoices-heading" className="portal-heading">
-              Invoices
-            </h1>
-
-            {invoiceCandidates.length === 0 ? (
-              <div className="card portal-empty-card">
-                <p className="portal-empty-title">No invoices yet</p>
-                <p className="auth-helper">
-                  Invoices will appear here once a repair reaches Ready for pickup or Completed.
-                </p>
-              </div>
-            ) : (
-              <div className="repair-list">
-                {invoiceCandidates.map((ticket) => (
-                  <article key={ticket.id} className="card repair-item-card">
-                    <div className="repair-item-top">
-                      <div className="repair-item-info">
-                        <div className="repair-item-title-row">
-                          <span className="repair-ticket-code">INV-{ticket.ticketCode.replace('TKT-', '')}</span>
-                          <span className="status-badge status-badge--green">
-                            {ticket.stage === 'COMPLETED' ? 'Paid / Released' : 'Ready for pickup'}
-                          </span>
-                        </div>
-                        <p className="repair-device-name">
-                          {ticket.ticketCode} · {ticket.deviceName}
-                        </p>
-                        {ticket.issueDescription && (
-                          <p className="repair-issue-text">{ticket.issueDescription}</p>
-                        )}
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
+            {selectedInvoiceNumber ? (
+              <>
+                <button type="button" className="btn btn-outline btn-compact invoice-screen-control" onClick={backToInvoices}>Back to invoices</button>
+                {invoiceDetailLoading ? <div className="card portal-empty-card"><p className="auth-helper">Loading invoice...</p></div>
+                  : invoiceDetailError ? <div className="card portal-empty-card"><p className="form-error" role="alert">{invoiceDetailError}</p></div>
+                    : invoiceDetail && <article className="card invoice-print-view">
+                      <div className="invoice-actions invoice-screen-control"><button type="button" className="btn btn-primary" onClick={() => window.print()}>Print / Save as PDF</button></div>
+                      <div className="invoice-header"><div><h1>{invoiceDetail.shopName || 'PCFix'}</h1><p>Repair service invoice</p></div><div><span>Invoice</span><strong>{invoiceDetail.invoiceNumber}</strong><span>Issued {new Date(invoiceDetail.issuedAt).toLocaleDateString()}</span></div></div>
+                      <div className="invoice-customer-grid"><div><h2>Bill to</h2><p>{invoiceDetail.customerName}</p><p>{invoiceDetail.contactNumber || '—'}</p></div><div><h2>Repair ticket</h2><p>{invoiceDetail.ticketNumber}</p><p>{invoiceDetail.brandModel} ({invoiceDetail.deviceType})</p><p>{invoiceDetail.issueDescription}</p></div></div>
+                      <table className="invoice-items-table"><thead><tr><th>Description</th><th>Qty</th><th>Unit price</th><th>Line total</th></tr></thead><tbody>{invoiceDetail.items.map((item, index) => <tr key={`${item.description}-${index}`}><td>{item.description}</td><td>{item.quantity}</td><td>₱{Number(item.unitPrice).toFixed(2)}</td><td>₱{Number(item.lineTotal).toFixed(2)}</td></tr>)}</tbody></table>
+                      <div className="invoice-totals"><p><span>Subtotal</span><strong>₱{Number(invoiceDetail.subtotal).toFixed(2)}</strong></p><p className="invoice-total"><span>Total</span><strong>₱{Number(invoiceDetail.total).toFixed(2)}</strong></p></div>
+                      <p className="invoice-payment-status">Payment status: <span className={`status-badge ${invoiceDetail.status === 'PAID' ? 'status-badge--green' : 'status-badge--amber'}`}>{invoiceDetail.status}</span></p>
+                    </article>}
+              </>
+            ) : <>
+              <h1 id="invoices-heading" className="portal-heading">Invoices</h1>
+              {invoiceError && <p className="form-error" role="alert">{invoiceError}</p>}
+              {invoiceLoading ? <div className="card portal-empty-card"><p className="auth-helper">Loading invoices...</p></div>
+                : invoices.length === 0 ? <div className="card portal-empty-card"><p className="portal-empty-title">No invoices yet. Your invoice will appear here once your repair is billed.</p></div>
+                  : <div className="repair-list">{invoices.map((invoice) => <article key={invoice.invoiceNumber} className="card repair-item-card"><div className="repair-item-top"><div className="repair-item-info"><div className="repair-item-title-row"><strong className="repair-ticket-code">{invoice.invoiceNumber}</strong><span className={`status-badge ${invoice.status === 'PAID' ? 'status-badge--green' : 'status-badge--amber'}`}>{invoice.status}</span></div><p className="repair-device-name">{invoice.ticketNumber} · {invoice.device}</p><p className="repair-issue-text">Total: ₱{Number(invoice.total).toFixed(2)} · Issued {new Date(invoice.issuedAt).toLocaleDateString()}</p></div><button type="button" className="btn btn-outline btn-compact" onClick={() => openInvoice(invoice.invoiceNumber)}>View invoice</button></div></article>)}</div>}
+            </>}
           </section>
         )}
       </main>
@@ -444,6 +457,7 @@ function CustomerDashboard({ user, onSignOut }) {
 }
 
 export default function Dashboard({ user, onSignOut }) {
+  const [ownerScreen, setOwnerScreen] = useState('staff');
   const role = user.role?.toUpperCase();
   if (role === 'SHOP_MANAGER') {
     return <ManagerAssignments user={user} onSignOut={onSignOut} />;
@@ -452,7 +466,14 @@ export default function Dashboard({ user, onSignOut }) {
     return <TechnicianTickets user={user} onSignOut={onSignOut} />;
   }
   if (role === 'SHOP_OWNER') {
-    return <OwnerStaffAccounts user={user} onSignOut={onSignOut} />;
+    if (ownerScreen === 'billing') return <CashierBilling user={user} onSignOut={onSignOut} isOwner onBack={() => setOwnerScreen('staff')} />;
+    if (ownerScreen === 'inventory') return <InventoryDashboard user={user} onSignOut={onSignOut} isOwner onBack={() => setOwnerScreen('staff')} />;
+    if (ownerScreen === 'reports') return <OwnerReports user={user} onSignOut={onSignOut} onBack={() => setOwnerScreen('staff')} />;
+    return <OwnerStaffAccounts user={user} onSignOut={onSignOut} onOpenBilling={() => setOwnerScreen('billing')} onOpenInventory={() => setOwnerScreen('inventory')} onOpenReports={() => setOwnerScreen('reports')} />;
+  }
+  if (role === 'INVENTORY_STAFF') return <InventoryDashboard user={user} onSignOut={onSignOut} />;
+  if (role === 'CASHIER') {
+    return <CashierBilling user={user} onSignOut={onSignOut} />;
   }
   if (role === 'CUSTOMER') {
     return <CustomerDashboard user={user} onSignOut={onSignOut} />;

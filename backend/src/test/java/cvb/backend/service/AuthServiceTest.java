@@ -29,7 +29,7 @@ class AuthServiceTest {
     private UserRepository userRepository;
 
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
-    private final TokenService tokenService = new TokenService("unit-test-secret-key");
+    private final TokenService tokenService = new TokenService("unit-test-token-key-for-tests-only-32");
 
     private AuthService authService;
 

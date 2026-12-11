@@ -41,4 +41,5 @@ tasks.named('test') {
 	systemProperty 'spring.datasource.password', ''
 	systemProperty 'spring.datasource.driver-class-name', 'org.h2.Driver'
 	systemProperty 'spring.jpa.hibernate.ddl-auto', 'create-drop'
+	systemProperty 'app.auth.token-secret', 'test-only-token-secret-key-not-used-outside-tests'
 }

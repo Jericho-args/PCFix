@@ -17,32 +17,32 @@ public class OwnerStaffController {
     public OwnerStaffController(OwnerStaffService staffService) { this.staffService = staffService; }
 
     @GetMapping
-    public ResponseEntity<List<StaffResponse>> list(@AuthenticationPrincipal User owner) {
-        if (!isOwner(owner)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    public ResponseEntity<?> list(@AuthenticationPrincipal User owner) {
+        if (!isOwner(owner)) return ApiResponses.forbiddenOrUnauthenticated(owner);
         return ResponseEntity.ok(staffService.listStaff());
     }
 
     @PostMapping
-    public ResponseEntity<StaffActionResponse> create(@AuthenticationPrincipal User owner, @RequestBody CreateStaffRequest request) {
-        if (!isOwner(owner)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    public ResponseEntity<?> create(@AuthenticationPrincipal User owner, @RequestBody CreateStaffRequest request) {
+        if (!isOwner(owner)) return ApiResponses.forbiddenOrUnauthenticated(owner);
         return ResponseEntity.status(HttpStatus.CREATED).body(staffService.createStaff(request));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<StaffActionResponse> update(@AuthenticationPrincipal User owner, @PathVariable Long id, @RequestBody UpdateStaffRequest request) {
-        if (!isOwner(owner)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    public ResponseEntity<?> update(@AuthenticationPrincipal User owner, @PathVariable Long id, @RequestBody UpdateStaffRequest request) {
+        if (!isOwner(owner)) return ApiResponses.forbiddenOrUnauthenticated(owner);
         return ResponseEntity.ok(staffService.updateStaff(owner, id, request));
     }
 
     @PutMapping("/{id}/active")
-    public ResponseEntity<StaffActionResponse> active(@AuthenticationPrincipal User owner, @PathVariable Long id, @RequestBody ActiveRequest request) {
-        if (!isOwner(owner)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    public ResponseEntity<?> active(@AuthenticationPrincipal User owner, @PathVariable Long id, @RequestBody ActiveRequest request) {
+        if (!isOwner(owner)) return ApiResponses.forbiddenOrUnauthenticated(owner);
         return ResponseEntity.ok(staffService.setActive(owner, id, request));
     }
 
     @PutMapping("/{id}/password")
-    public ResponseEntity<Void> resetPassword(@AuthenticationPrincipal User owner, @PathVariable Long id, @RequestBody PasswordRequest request) {
-        if (!isOwner(owner)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    public ResponseEntity<?> resetPassword(@AuthenticationPrincipal User owner, @PathVariable Long id, @RequestBody PasswordRequest request) {
+        if (!isOwner(owner)) return ApiResponses.forbiddenOrUnauthenticated(owner);
         staffService.resetPassword(owner, id, request);
         return ResponseEntity.noContent().build();
     }

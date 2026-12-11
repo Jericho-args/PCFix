@@ -21,27 +21,27 @@ public class ManagerController {
     }
 
     @GetMapping("/tickets")
-    public ResponseEntity<List<ManagerTicketResponse>> tickets(
+    public ResponseEntity<?> tickets(
         @AuthenticationPrincipal User user,
         @RequestParam(defaultValue = "false") boolean unassigned
     ) {
-        if (!canManage(user)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        if (!canManage(user)) return ApiResponses.forbiddenOrUnauthenticated(user);
         return ResponseEntity.ok(ticketService.getManagerTickets(unassigned));
     }
 
     @GetMapping("/technicians")
-    public ResponseEntity<List<TechnicianResponse>> technicians(@AuthenticationPrincipal User user) {
-        if (!canManage(user)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    public ResponseEntity<?> technicians(@AuthenticationPrincipal User user) {
+        if (!canManage(user)) return ApiResponses.forbiddenOrUnauthenticated(user);
         return ResponseEntity.ok(ticketService.getTechnicians());
     }
 
     @PutMapping("/tickets/{ticketCode}/assign")
-    public ResponseEntity<ManagerTicketResponse> assign(
+    public ResponseEntity<?> assign(
         @AuthenticationPrincipal User user,
         @PathVariable String ticketCode,
         @RequestBody AssignTechnicianRequest request
     ) {
-        if (!canManage(user)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        if (!canManage(user)) return ApiResponses.forbiddenOrUnauthenticated(user);
         if (request == null || request.technicianId() == null) {
             return ResponseEntity.badRequest().build();
         }

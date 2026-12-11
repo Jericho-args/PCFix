@@ -21,28 +21,28 @@ public class TechnicianController {
     }
 
     @GetMapping
-    public ResponseEntity<List<TechnicianTicketResponse>> assignedTickets(@AuthenticationPrincipal User user) {
-        if (!isTechnician(user)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    public ResponseEntity<?> assignedTickets(@AuthenticationPrincipal User user) {
+        if (!isTechnician(user)) return ApiResponses.forbiddenOrUnauthenticated(user);
         return ResponseEntity.ok(ticketService.getTicketsForTechnician(user));
     }
 
     @PutMapping("/{ticketCode}/status")
-    public ResponseEntity<TechnicianTicketResponse> updateStatus(
+    public ResponseEntity<?> updateStatus(
         @AuthenticationPrincipal User user,
         @PathVariable String ticketCode,
         @RequestBody UpdateTechnicianStatusRequest request
     ) {
-        if (!isTechnician(user)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        if (!isTechnician(user)) return ApiResponses.forbiddenOrUnauthenticated(user);
         return ResponseEntity.ok(ticketService.updateTechnicianStatus(user, ticketCode, request));
     }
 
     @PutMapping("/{ticketCode}/labor-fee")
-    public ResponseEntity<TechnicianTicketResponse> updateLaborFee(
+    public ResponseEntity<?> updateLaborFee(
         @AuthenticationPrincipal User user,
         @PathVariable String ticketCode,
         @RequestBody UpdateLaborFeeRequest request
     ) {
-        if (!isTechnician(user)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        if (!isTechnician(user)) return ApiResponses.forbiddenOrUnauthenticated(user);
         return ResponseEntity.ok(ticketService.updateTechnicianLaborFee(user, ticketCode, request));
     }
 

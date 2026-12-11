@@ -15,6 +15,20 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [checkingSession, setCheckingSession] = useState(() => Boolean(getStoredToken()));
   const [previewTicket, setPreviewTicket] = useState(null);
+  const [sessionError, setSessionError] = useState('');
+  const [sessionRetry, setSessionRetry] = useState(0);
+
+  useEffect(() => {
+    function handleAuthenticationRequired() {
+      setStoredToken(null);
+      setUser(null);
+      setAuthMode('signin');
+      setSessionError('Your session expired or is no longer valid. Please sign in again.');
+      setCheckingSession(false);
+    }
+    window.addEventListener('pcfix:authentication-required', handleAuthenticationRequired);
+    return () => window.removeEventListener('pcfix:authentication-required', handleAuthenticationRequired);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -30,6 +44,12 @@ export default function App() {
     };
   }, []);
 
+  function retrySessionCheck() {
+    setSessionError('');
+    setCheckingSession(true);
+    setSessionRetry((retry) => retry + 1);
+  }
+
   useEffect(() => {
     const token = getStoredToken();
     if (!token) {
@@ -39,11 +59,10 @@ export default function App() {
     let active = true;
     fetchCurrentUser()
       .then((me) => {
-        if (active) setUser(me);
+        if (active) { setUser(me); setSessionError(''); }
       })
-      .catch(() => {
-        setStoredToken(null);
-        if (active) setUser(null);
+      .catch((err) => {
+        if (active) { setUser(null); setSessionError(err.message || 'Unable to verify your saved session.'); }
       })
       .finally(() => {
         if (active) setCheckingSession(false);
@@ -52,12 +71,13 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [sessionRetry]);
 
   function handleSignOut() {
     setStoredToken(null);
     setUser(null);
     setAuthMode('signin');
+    setSessionError('');
   }
 
   if (checkingSession) {
@@ -76,6 +96,7 @@ export default function App() {
     <main className="page-shell">
       <div className="auth-layout">
         <HeroSection previewTicket={previewTicket} />
+        {sessionError && <div className="form-error session-restore-error" role="alert"><span>{sessionError}</span>{getStoredToken() && <button type="button" className="btn btn-outline btn-compact" onClick={retrySessionCheck}>Retry</button>}</div>}
         <AuthPanel
           mode={authMode}
           onModeChange={setAuthMode}

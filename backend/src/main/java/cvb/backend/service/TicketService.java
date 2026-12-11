@@ -59,8 +59,8 @@ public class TicketService {
     @Transactional
     public ManagerTicketResponse assignTechnician(String ticketCode, Long technicianId) {
         User technician = userRepository.findById(technicianId)
-            .filter(user -> "TECHNICIAN".equalsIgnoreCase(user.getRole()))
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Technician account not found."));
+            .filter(user -> user.isActive() && "TECHNICIAN".equalsIgnoreCase(user.getRole()))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Active technician account not found."));
         RepairTicket ticket = ticketRepository.findByTicketCode(ticketCode)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Repair ticket not found."));
         ticket.setAssignedTechnician(technician);
